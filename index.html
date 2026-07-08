@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIXDECK — Mashup & DJ Console</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#111316;
+    --panel:#1b1e22;
+    --panel-2:#22262b;
+    --line:#2c3036;
+    --amber:#e8a33d;
+    --amber-dim:#7a5a26;
+    --cyan:#3fd0c9;
+    --cyan-dim:#1f6b66;
+    --text:#eceae6;
+    --text-dim:#8b9096;
+    --danger:#e0654f;
+  }
+  html,body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+  .font-display{font-family:'Barlow Condensed',sans-serif;}
+  .font-mono{font-family:'JetBrains Mono',monospace;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+
+  .panel{
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    border:1px solid var(--line);
+  }
+  .grid-texture{
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  .brushed{
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px),
+      linear-gradient(180deg, var(--panel-2), var(--panel));
+  }
+  .glow-amber{ box-shadow: 0 0 14px 0 rgba(232,163,61,0.35); }
+  .glow-cyan{ box-shadow: 0 0 14px 0 rgba(63,208,201,0.35); }
+
+  .led{
+    width:6px;height:6px;border-radius:999px;background:#3a3f45;
+    box-shadow: inset 0 0 2px rgba(0,0,0,0.6);
+    transition:all .15s ease;
+  }
+  .led.on-amber{background:var(--amber); box-shadow:0 0 6px var(--amber), 0 0 2px var(--amber);}
+  .led.on-cyan{background:var(--cyan); box-shadow:0 0 6px var(--cyan), 0 0 2px var(--cyan);}
+
+  .drop-zone{
+    border:1.5px dashed var(--line);
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .drop-zone.drag-over{ border-color:var(--amber); background:rgba(232,163,61,0.06); }
+  .drop-zone.track-b.drag-over{ border-color:var(--cyan); background:rgba(63,208,201,0.06); }
+
+  /* Vertical volume fader */
+  input.fader{
+    -webkit-appearance:none; appearance:none;
+    width:140px; height:6px; border-radius:3px;
+    background:var(--line);
+    transform:rotate(-90deg);
+    outline:none;
+  }
+  input.fader::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:26px; height:16px; border-radius:3px;
+    background:linear-gradient(180deg,#4a4f56,#2b2e33);
+    border:1px solid #575d65;
+    cursor:pointer;
+    box-shadow:0 1px 3px rgba(0,0,0,0.5);
+  }
+  input.fader.amber::-webkit-slider-thumb{ border-color:var(--amber); }
+  input.fader.cyan::-webkit-slider-thumb{ border-color:var(--cyan); }
+
+  /* knobs (EQ / speed) rendered as rotated small range sliders */
+  input.knob{
+    -webkit-appearance:none; appearance:none;
+    width:80px; height:4px; border-radius:2px;
+    background:var(--line);
+    outline:none;
+  }
+  input.knob::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:14px;height:14px;border-radius:999px;
+    background:#d8d4cc;
+    border:2px solid var(--panel);
+    cursor:pointer;
+    box-shadow:0 0 0 1px var(--line);
+  }
+
+  input.crossfader{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:8px; border-radius:4px;
+    background:linear-gradient(90deg, var(--amber-dim), var(--line) 48%, var(--line) 52%, var(--cyan-dim));
+    outline:none;
+  }
+  input.crossfader::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:20px;height:28px;border-radius:4px;
+    background:linear-gradient(180deg,#3a3f45,#1d2024);
+    border:1px solid #575d65;
+    cursor:pointer;
+    margin-top:-10px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.6);
+  }
+
+  .btn-primary{
+    background:linear-gradient(180deg, var(--amber), #c8842a);
+    color:#1a1408;
+  }
+  .btn-primary:hover{ filter:brightness(1.08); }
+  .btn-primary:disabled{ filter:grayscale(0.6) brightness(0.6); cursor:not-allowed; }
+
+  .btn-outline{
+    border:1px solid var(--line);
+    color:var(--text);
+  }
+  .btn-outline:hover{ border-color:#575d65; background:rgba(255,255,255,0.03); }
+  .btn-outline:disabled{ color:var(--text-dim); cursor:not-allowed; }
+
+  .tab-underline{ height:2px; background:var(--amber); }
+
+  #djPanel{ max-height:0; overflow:hidden; transition:max-height .4s ease; }
+  #djPanel.open{ max-height:900px; }
+
+  .rotate-label{ writing-mode:vertical-rl; }
+</style>
+</head>
+<body class="min-h-screen grid-texture">
+
+<!-- ============ TOP BAR ============ -->
+<header class="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--bg)]/95 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
+    <button id="downloadBtn" disabled
+      class="btn-outline px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 disabled:opacity-40">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
+      Download Mix
+    </button>
+
+    <div class="flex items-center gap-2">
+      <div class="w-2.5 h-2.5 rounded-full bg-[var(--amber)] glow-amber"></div>
+      <h1 class="font-display text-2xl tracking-wide">MIX<span class="text-[var(--amber)]">DECK</span></h1>
+      <span class="hidden sm:inline text-xs font-mono text-[var(--text-dim)] ml-2">// browser-native mashup console</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="djToggleBtn" class="btn-outline px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8 8v4M16 8v8M12 8v2"/></svg>
+        DJ Mixer
+      </button>
+      <button id="mixBtn" disabled
+        class="btn-primary px-5 py-2 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-40">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18" stroke-dasharray="1 4"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/><circle cx="16" cy="12" r="1.5" fill="currentColor"/><circle cx="10" cy="18" r="1.5" fill="currentColor"/></svg>
+        Mix Tracks
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 pb-24">
+
+  <!-- ============ INPUT ROW ============ -->
+  <section class="mt-10">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-5 items-stretch">
+
+      <!-- TRACK A -->
+      <div class="panel rounded-xl p-5" id="boxA">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-display text-xl tracking-wide text-[var(--amber)]">TRACK A</span>
+          <span class="font-mono text-xs text-[var(--text-dim)]" id="statusA">EMPTY</span>
+        </div>
+
+        <div class="drop-zone rounded-lg p-6 flex flex-col items-center justify-center gap-2 cursor-pointer min-h-[140px]" id="dropA">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="1.6"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M20 16v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3"/></svg>
+          <p class="text-sm text-[var(--text-dim)] text-center">Drop an audio file, click to browse,<br>or paste a link below</p>
+          <input type="file" id="fileA" accept="audio/*" class="hidden">
+        </div>
+
+        <div class="mt-3 flex gap-2">
+          <input type="text" id="urlA" placeholder="Paste Google Drive / audio URL…"
+            class="flex-1 bg-[var(--panel-2)] border border-[var(--line)] rounded-md px-3 py-2 text-sm font-mono placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--amber)]">
+          <button id="loadUrlA" class="btn-outline px-3 py-2 rounded-md text-sm">Load</button>
+        </div>
+
+        <canvas id="waveA" class="w-full h-14 mt-4 rounded" height="56"></canvas>
+        <div class="flex items-center justify-between mt-2">
+          <button id="playA" disabled class="btn-outline px-3 py-1.5 rounded-md text-xs disabled:opacity-40">▶ Preview</button>
+          <span class="font-mono text-xs text-[var(--text-dim)]" id="nameA">No file loaded</span>
+        </div>
+      </div>
+
+      <!-- PLUS -->
+      <div class="flex items-center justify-center py-2 md:py-0">
+        <div class="w-16 h-16 rounded-full bg-[var(--panel-2)] border border-[var(--line)] flex items-center justify-center glow-amber shrink-0">
+          <span class="font-display text-4xl leading-none text-[var(--amber)] -mt-1">+</span>
+        </div>
+      </div>
+
+      <!-- TRACK B -->
+      <div class="panel rounded-xl p-5" id="boxB">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-display text-xl tracking-wide text-[var(--cyan)]">TRACK B</span>
+          <span class="font-mono text-xs text-[var(--text-dim)]" id="statusB">EMPTY</span>
+        </div>
+
+        <div class="drop-zone track-b rounded-lg p-6 flex flex-col items-center justify-center gap-2 cursor-pointer min-h-[140px]" id="dropB">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="1.6"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M20 16v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3"/></svg>
+          <p class="text-sm text-[var(--text-dim)] text-center">Drop an audio file, click to browse,<br>or paste a link below</p>
+          <input type="file" id="fileB" accept="audio/*" class="hidden">
+        </div>
+
+        <div class="mt-3 flex gap-2">
+          <input type="text" id="urlB" placeholder="Paste Google Drive / audio URL…"
+            class="flex-1 bg-[var(--panel-2)] border border-[var(--line)] rounded-md px-3 py-2 text-sm font-mono placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--cyan)]">
+          <button id="loadUrlB" class="btn-outline px-3 py-2 rounded-md text-sm">Load</button>
+        </div>
+
+        <canvas id="waveB" class="w-full h-14 mt-4 rounded" height="56"></canvas>
+        <div class="flex items-center justify-between mt-2">
+          <button id="playB" disabled class="btn-outline px-3 py-1.5 rounded-md text-xs disabled:opacity-40">▶ Preview</button>
+          <span class="font-mono text-xs text-[var(--text-dim)]" id="nameB">No file loaded</span>
+        </div>
+      </div>
+    </div>
+    <p id="loadErr" class="text-xs font-mono text-[var(--danger)] mt-2 hidden"></p>
+  </section>
+
+  <!-- ============ DJ MIXER PANEL ============ -->
+  <section id="djPanel" class="mt-6">
+    <div class="panel rounded-xl p-6 brushed">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="font-display text-2xl tracking-wide">DJ MIXER</h2>
+        <div class="flex items-center gap-3">
+          <button id="livePlayBtn" class="btn-primary px-4 py-2 rounded-md text-sm font-semibold">▶ Play Live Mix</button>
+          <button id="liveStopBtn" class="btn-outline px-4 py-2 rounded-md text-sm">■ Stop</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-6">
+
+        <!-- CHANNEL A -->
+        <div class="bg-[var(--panel)] border border-[var(--line)] rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="led on-amber" id="ledA"></div>
+            <span class="font-display text-lg text-[var(--amber)] tracking-wide">CHANNEL A</span>
+          </div>
+
+          <div class="flex gap-6">
+            <!-- volume fader -->
+            <div class="flex flex-col items-center gap-2">
+              <span class="text-[10px] font-mono text-[var(--text-dim)]">VOL</span>
+              <div class="h-[140px] flex items-center justify-center" style="width:36px;">
+                <input type="range" id="volA" class="fader amber" min="0" max="1" step="0.01" value="0.85">
+              </div>
+              <span class="font-mono text-xs text-[var(--text-dim)]" id="volAval">85%</span>
+            </div>
+
+            <!-- EQ -->
+            <div class="flex-1 grid grid-cols-3 gap-3">
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">LOW</span>
+                <input type="range" id="eqALow" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqALowVal">0dB</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">MID</span>
+                <input type="range" id="eqAMid" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqAMidVal">0dB</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">HIGH</span>
+                <input type="range" id="eqAHigh" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqAHighVal">0dB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono text-[var(--text-dim)]">SPEED</span>
+              <span class="font-mono text-xs text-[var(--text-dim)]" id="spdAval">1.00x</span>
+            </div>
+            <input type="range" id="spdA" min="0.5" max="1.5" step="0.01" value="1" class="crossfader" style="height:6px;background:linear-gradient(90deg,var(--line),var(--amber-dim));">
+          </div>
+        </div>
+
+        <!-- CROSSFADER -->
+        <div class="flex lg:flex-col items-center justify-center gap-4 lg:w-40">
+          <span class="font-display text-lg tracking-widest text-[var(--text-dim)]">CROSSFADE</span>
+          <div class="w-full lg:w-40 rotate-0">
+            <input type="range" id="crossfader" min="-1" max="1" step="0.01" value="0" class="crossfader">
+          </div>
+          <div class="flex justify-between w-full lg:w-40 font-mono text-xs text-[var(--text-dim)]">
+            <span class="text-[var(--amber)]">A</span>
+            <span id="xfVal">CENTER</span>
+            <span class="text-[var(--cyan)]">B</span>
+          </div>
+        </div>
+
+        <!-- CHANNEL B -->
+        <div class="bg-[var(--panel)] border border-[var(--line)] rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-4 justify-end">
+            <span class="font-display text-lg text-[var(--cyan)] tracking-wide">CHANNEL B</span>
+            <div class="led on-cyan" id="ledB"></div>
+          </div>
+
+          <div class="flex gap-6">
+            <div class="flex-1 grid grid-cols-3 gap-3">
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">LOW</span>
+                <input type="range" id="eqBLow" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqBLowVal">0dB</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">MID</span>
+                <input type="range" id="eqBMid" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqBMidVal">0dB</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-mono text-[var(--text-dim)]">HIGH</span>
+                <input type="range" id="eqBHigh" class="knob" min="-15" max="15" step="1" value="0" style="writing-mode:vertical-lr;">
+                <span class="font-mono text-[10px] text-[var(--text-dim)]" id="eqBHighVal">0dB</span>
+              </div>
+            </div>
+
+            <!-- volume fader -->
+            <div class="flex flex-col items-center gap-2">
+              <span class="text-[10px] font-mono text-[var(--text-dim)]">VOL</span>
+              <div class="h-[140px] flex items-center justify-center" style="width:36px;">
+                <input type="range" id="volB" class="fader cyan" min="0" max="1" step="0.01" value="0.85">
+              </div>
+              <span class="font-mono text-xs text-[var(--text-dim)]" id="volBval">85%</span>
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono text-[var(--text-dim)]">SPEED</span>
+              <span class="font-mono text-xs text-[var(--text-dim)]" id="spdBval">1.00x</span>
+            </div>
+            <input type="range" id="spdB" min="0.5" max="1.5" step="0.01" value="1" class="crossfader" style="height:6px;background:linear-gradient(90deg,var(--line),var(--cyan-dim));">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="mt-6">
+    <div class="panel rounded-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display text-2xl tracking-wide">RESULTS</h2>
+        <span class="font-mono text-xs text-[var(--text-dim)]" id="resultStatus">No mix rendered yet</span>
+      </div>
+
+      <canvas id="waveResult" class="w-full h-24 rounded bg-[var(--panel-2)]" height="96"></canvas>
+
+      <div class="flex items-center gap-3 mt-4">
+        <button id="playResult" disabled class="btn-primary px-5 py-2 rounded-md text-sm font-semibold disabled:opacity-40">▶ Play Mix</button>
+        <button id="stopResult" disabled class="btn-outline px-4 py-2 rounded-md text-sm disabled:opacity-40">■ Stop</button>
+        <div class="flex-1"></div>
+        <span class="font-mono text-xs text-[var(--text-dim)]" id="resultDuration"></span>
+      </div>
+    </div>
+  </section>
+
+  <p class="text-center text-xs font-mono text-[var(--text-dim)] mt-8">
+    All processing happens locally in your browser via the Web Audio API — nothing is uploaded anywhere.
+  </p>
+</main>
+
+<script>
+(function(){
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  const state = {
+    A: { buffer:null, name:null, vol:0.85, low:0, mid:0, high:0, speed:1 },
+    B: { buffer:null, name:null, vol:0.85, low:0, mid:0, high:0, speed:1 },
+    crossfade: 0,
+    resultBuffer: null,
+    livePlaying: false,
+    liveNodes: null,
+  };
+
+  function setStatus(track, text){ document.getElementById('status'+track).textContent = text; }
+  function setErr(msg){
+    const el = document.getElementById('loadErr');
+    if(!msg){ el.classList.add('hidden'); el.textContent=''; return; }
+    el.textContent = msg; el.classList.remove('hidden');
+  }
+
+  // ---------- Google Drive link helper ----------
+  function normalizeUrl(url){
+    const m = url.match(/drive\.google\.com\/file\/d\/([^\/]+)/);
+    if(m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+    const m2 = url.match(/drive\.google\.com\/open\?id=([^&]+)/);
+    if(m2) return `https://drive.google.com/uc?export=download&id=${m2[1]}`;
+    return url;
+  }
+
+  async function loadFromUrl(url, track){
+    setErr('');
+    setStatus(track, 'LOADING…');
+    try{
+      const real = normalizeUrl(url.trim());
+      const res = await fetch(real, { mode:'cors' });
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const arr = await res.arrayBuffer();
+      const buf = await audioCtx.decodeAudioData(arr);
+      onBufferReady(track, buf, url.split('/').pop().slice(0,40) || 'linked-audio');
+    }catch(e){
+      setStatus(track, 'ERROR');
+      setErr('Could not load that link (the host may block cross-origin requests — try a direct .mp3/.wav URL or upload the file instead).');
+    }
+  }
+
+  async function loadFromFile(file, track){
+    setErr('');
+    setStatus(track, 'LOADING…');
+    try{
+      const arr = await file.arrayBuffer();
+      const buf = await audioCtx.decodeAudioData(arr);
+      onBufferReady(track, buf, file.name);
+    }catch(e){
+      setStatus(track, 'ERROR');
+      setErr('Could not decode that audio file.');
+    }
+  }
+
+  function onBufferReady(track, buf, name){
+    state[track].buffer = buf;
+    state[track].name = name;
+    setStatus(track, 'READY');
+    document.getElementById('name'+track).textContent = name;
+    document.getElementById('play'+track).disabled = false;
+    drawWave(document.getElementById('wave'+track), buf, track==='A' ? '#e8a33d' : '#3fd0c9');
+    updateMixButton();
+  }
+
+  function updateMixButton(){
+    document.getElementById('mixBtn').disabled = !(state.A.buffer && state.B.buffer);
+  }
+
+  // ---------- Waveform drawing ----------
+  function drawWave(canvas, buffer, color){
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = canvas.clientHeight * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const w = rect.width, h = canvas.clientHeight;
+    ctx.clearRect(0,0,w,h);
+
+    const data = buffer.getChannelData(0);
+    const step = Math.ceil(data.length / w);
+    const mid = h/2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(w,mid); ctx.stroke();
+
+    ctx.fillStyle = color;
+    for(let i=0;i<w;i++){
+      let min=1.0, max=-1.0;
+      const start = i*step;
+      for(let j=0;j<step;j++){
+        const v = data[start+j] || 0;
+        if(v<min) min=v;
+        if(v>max) max=v;
+      }
+      const y1 = mid + min*mid*0.9;
+      const y2 = mid + max*mid*0.9;
+      ctx.fillRect(i, y1, 1, Math.max(1,y2-y1));
+    }
+  }
+
+  // ---------- File input wiring ----------
+  function wireBox(track){
+    const drop = document.getElementById('drop'+track);
+    const fileInput = document.getElementById('file'+track);
+    const urlInput = document.getElementById('url'+track);
+    const loadUrlBtn = document.getElementById('loadUrl'+track);
+
+    drop.addEventListener('click', ()=> fileInput.click());
+    fileInput.addEventListener('change', e=>{
+      if(e.target.files[0]) loadFromFile(e.target.files[0], track);
+    });
+    ['dragenter','dragover'].forEach(ev=> drop.addEventListener(ev, e=>{
+      e.preventDefault(); drop.classList.add('drag-over');
+    }));
+    ['dragleave','drop'].forEach(ev=> drop.addEventListener(ev, e=>{
+      e.preventDefault(); drop.classList.remove('drag-over');
+    }));
+    drop.addEventListener('drop', e=>{
+      const f = e.dataTransfer.files[0];
+      if(f) loadFromFile(f, track);
+    });
+    loadUrlBtn.addEventListener('click', ()=>{
+      if(urlInput.value.trim()) loadFromUrl(urlInput.value, track);
+    });
+    urlInput.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && urlInput.value.trim()) loadFromUrl(urlInput.value, track);
+    });
+  }
+  wireBox('A'); wireBox('B');
+
+  // ---------- Simple per-track preview playback ----------
+  let previewSources = {A:null, B:null};
+  function togglePreview(track){
+    const btn = document.getElementById('play'+track);
+    if(previewSources[track]){
+      previewSources[track].stop();
+      previewSources[track] = null;
+      btn.textContent = '▶ Preview';
+      return;
+    }
+    const buf = state[track].buffer;
+    if(!buf) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.onended = ()=>{ previewSources[track]=null; btn.textContent='▶ Preview'; };
+    src.start();
+    previewSources[track] = src;
+    btn.textContent = '■ Stop';
+  }
+  document.getElementById('playA').addEventListener('click', ()=>togglePreview('A'));
+  document.getElementById('playB').addEventListener('click', ()=>togglePreview('B'));
+
+  // ---------- DJ panel toggle ----------
+  const djPanel = document.getElementById('djPanel');
+  document.getElementById('djToggleBtn').addEventListener('click', ()=>{
+    djPanel.classList.toggle('open');
+  });
+
+  // ---------- DJ controls binding ----------
+  function bindRange(id, cb, fmt){
+    const el = document.getElementById(id);
+    el.addEventListener('input', ()=> cb(parseFloat(el.value), fmt ? fmt(el.value) : null));
+  }
+  bindRange('volA', v=>{ state.A.vol=v; document.getElementById('volAval').textContent = Math.round(v*100)+'%'; updateLive(); });
+  bindRange('volB', v=>{ state.B.vol=v; document.getElementById('volBval').textContent = Math.round(v*100)+'%'; updateLive(); });
+  bindRange('eqALow', v=>{ state.A.low=v; document.getElementById('eqALowVal').textContent=v+'dB'; updateLive(); });
+  bindRange('eqAMid', v=>{ state.A.mid=v; document.getElementById('eqAMidVal').textContent=v+'dB'; updateLive(); });
+  bindRange('eqAHigh', v=>{ state.A.high=v; document.getElementById('eqAHighVal').textContent=v+'dB'; updateLive(); });
+  bindRange('eqBLow', v=>{ state.B.low=v; document.getElementById('eqBLowVal').textContent=v+'dB'; updateLive(); });
+  bindRange('eqBMid', v=>{ state.B.mid=v; document.getElementById('eqBMidVal').textContent=v+'dB'; updateLive(); });
+  bindRange('eqBHigh', v=>{ state.B.high=v; document.getElementById('eqBHighVal').textContent=v+'dB'; updateLive(); });
+  bindRange('spdA', v=>{ state.A.speed=v; document.getElementById('spdAval').textContent=v.toFixed(2)+'x'; updateLive(); });
+  bindRange('spdB', v=>{ state.B.speed=v; document.getElementById('spdBval').textContent=v.toFixed(2)+'x'; updateLive(); });
+  bindRange('crossfader', v=>{
+    state.crossfade=v;
+    const el = document.getElementById('xfVal');
+    if(Math.abs(v)<0.05) el.textContent='CENTER';
+    else el.textContent = (v<0? 'A '+Math.round(Math.abs(v)*100)+'%' : 'B '+Math.round(v*100)+'%');
+    document.getElementById('ledA').style.opacity = 1 - Math.max(0,v);
+    document.getElementById('ledB').style.opacity = 1 + Math.min(0,v);
+    updateLive();
+  });
+
+  function equalPowerGains(x){
+    // x in [-1,1] -> gA, gB
+    const angle = (x+1) * (Math.PI/4); // 0..pi/2
+    return { gA: Math.cos(angle), gB: Math.sin(angle) };
+  }
+
+  // ---------- Live preview graph ----------
+  function buildChannelGraph(track, ctx, destination){
+    const s = state[track];
+    if(!s.buffer) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = s.buffer;
+    src.playbackRate.value = s.speed;
+
+    const low = ctx.createBiquadFilter(); low.type='lowshelf'; low.frequency.value=320; low.gain.value=s.low;
+    const mid = ctx.createBiquadFilter(); mid.type='peaking'; mid.frequency.value=1000; mid.Q.value=0.9; mid.gain.value=s.mid;
+    const high = ctx.createBiquadFilter(); high.type='highshelf'; high.frequency.value=3200; high.gain.value=s.high;
+    const gain = ctx.createGain();
+    const xfGain = ctx.createGain();
+
+    src.connect(low); low.connect(mid); mid.connect(high); high.connect(gain); gain.connect(xfGain); xfGain.connect(destination);
+    return { src, low, mid, high, gain, xfGain };
+  }
+
+  function updateLive(){
+    if(!state.livePlaying || !state.liveNodes) return;
+    const { gA, gB } = equalPowerGains(state.crossfade);
+    const n = state.liveNodes;
+    if(n.A){ n.A.gain.gain.value = state.A.vol; n.A.xfGain.gain.value = gA; n.A.low.gain.value=state.A.low; n.A.mid.gain.value=state.A.mid; n.A.high.gain.value=state.A.high; n.A.src.playbackRate.value=state.A.speed; }
+    if(n.B){ n.B.gain.gain.value = state.B.vol; n.B.xfGain.gain.value = gB; n.B.low.gain.value=state.B.low; n.B.mid.gain.value=state.B.mid; n.B.high.gain.value=state.B.high; n.B.src.playbackRate.value=state.B.speed; }
+  }
+
+  function startLive(){
+    if(!(state.A.buffer || state.B.buffer)) return;
+    stopLive();
+    audioCtx.resume();
+    const A = buildChannelGraph('A', audioCtx, audioCtx.destination);
+    const B = buildChannelGraph('B', audioCtx, audioCtx.destination);
+    const { gA, gB } = equalPowerGains(state.crossfade);
+    if(A){ A.gain.gain.value = state.A.vol; A.xfGain.gain.value = gA; A.src.start(); }
+    if(B){ B.gain.gain.value = state.B.vol; B.xfGain.gain.value = gB; B.src.start(); }
+    state.liveNodes = { A, B };
+    state.livePlaying = true;
+    document.getElementById('livePlayBtn').textContent = '♪ Playing…';
+    const endedCheck = (node)=>{ if(node) node.src.onended = ()=>{ if(state.livePlaying) stopLive(); }; };
+    endedCheck(A); endedCheck(B);
+  }
+  function stopLive(){
+    if(state.liveNodes){
+      ['A','B'].forEach(k=>{ const n = state.liveNodes[k]; if(n){ try{ n.src.stop(); }catch(e){} } });
+    }
+    state.liveNodes = null;
+    state.livePlaying = false;
+    document.getElementById('livePlayBtn').textContent = '▶ Play Live Mix';
+  }
+  document.getElementById('livePlayBtn').addEventListener('click', ()=>{
+    if(state.livePlaying) stopLive(); else startLive();
+  });
+  document.getElementById('liveStopBtn').addEventListener('click', stopLive);
+
+  // ---------- Offline render for final Mix ----------
+  async function renderMix(){
+    if(!(state.A.buffer && state.B.buffer)) return;
+    document.getElementById('resultStatus').textContent = 'Rendering…';
+
+    const durA = state.A.buffer.duration / state.A.speed;
+    const durB = state.B.buffer.duration / state.B.speed;
+    const totalDuration = Math.max(durA, durB) + 0.2;
+    const sampleRate = audioCtx.sampleRate;
+    const offlineCtx = new OfflineAudioContext(2, Math.ceil(totalDuration*sampleRate), sampleRate);
+
+    const { gA, gB } = equalPowerGains(state.crossfade);
+
+    function buildOffline(track, gainMul){
+      const s = state[track];
+      const src = offlineCtx.createBufferSource();
+      src.buffer = s.buffer;
+      src.playbackRate.value = s.speed;
+      const low = offlineCtx.createBiquadFilter(); low.type='lowshelf'; low.frequency.value=320; low.gain.value=s.low;
+      const mid = offlineCtx.createBiquadFilter(); mid.type='peaking'; mid.frequency.value=1000; mid.Q.value=0.9; mid.gain.value=s.mid;
+      const high = offlineCtx.createBiquadFilter(); high.type='highshelf'; high.frequency.value=3200; high.gain.value=s.high;
+      const gain = offlineCtx.createGain(); gain.gain.value = s.vol * gainMul;
+      src.connect(low); low.connect(mid); mid.connect(high); high.connect(gain); gain.connect(offlineCtx.destination);
+      src.start(0);
+    }
+    buildOffline('A', gA);
+    buildOffline('B', gB);
+
+    const rendered = await offlineCtx.startRendering();
+    state.resultBuffer = rendered;
+
+    drawWave(document.getElementById('waveResult'), rendered, '#e8a33d');
+    document.getElementById('resultStatus').textContent = 'Mix ready';
+    document.getElementById('resultDuration').textContent = rendered.duration.toFixed(1)+'s';
+    document.getElementById('playResult').disabled = false;
+    document.getElementById('downloadBtn').disabled = false;
+  }
+  document.getElementById('mixBtn').addEventListener('click', renderMix);
+
+  // ---------- Result playback ----------
+  let resultSource = null;
+  document.getElementById('playResult').addEventListener('click', ()=>{
+    if(!state.resultBuffer) return;
+    if(resultSource){ resultSource.stop(); resultSource=null; }
+    audioCtx.resume();
+    const src = audioCtx.createBufferSource();
+    src.buffer = state.resultBuffer;
+    src.connect(audioCtx.destination);
+    src.onended = ()=>{ resultSource=null; document.getElementById('stopResult').disabled = true; };
+    src.start();
+    resultSource = src;
+    document.getElementById('stopResult').disabled = false;
+  });
+  document.getElementById('stopResult').addEventListener('click', ()=>{
+    if(resultSource){ resultSource.stop(); resultSource=null; }
+    document.getElementById('stopResult').disabled = true;
+  });
+
+  // ---------- WAV encode + download ----------
+  function bufferToWav(buffer){
+    const numCh = buffer.numberOfChannels;
+    const len = buffer.length * numCh * 2 + 44;
+    const arrBuf = new ArrayBuffer(len);
+    const view = new DataView(arrBuf);
+    const writeStr = (offset, str)=>{ for(let i=0;i<str.length;i++) view.setUint8(offset+i, str.charCodeAt(i)); };
+
+    writeStr(0,'RIFF'); view.setUint32(4, len-8, true); writeStr(8,'WAVE');
+    writeStr(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true);
+    view.setUint16(22, numCh, true); view.setUint32(24, buffer.sampleRate, true);
+    view.setUint32(28, buffer.sampleRate*numCh*2, true); view.setUint16(32, numCh*2, true); view.setUint16(34,16,true);
+    writeStr(36,'data'); view.setUint32(40, len-44, true);
+
+    let offset = 44;
+    const channels = [];
+    for(let i=0;i<numCh;i++) channels.push(buffer.getChannelData(i));
+    for(let i=0;i<buffer.length;i++){
+      for(let ch=0;ch<numCh;ch++){
+        let sample = Math.max(-1, Math.min(1, channels[ch][i]));
+        sample = sample < 0 ? sample*0x8000 : sample*0x7FFF;
+        view.setInt16(offset, sample, true);
+        offset += 2;
+      }
+    }
+    return new Blob([view], {type:'audio/wav'});
+  }
+
+  document.getElementById('downloadBtn').addEventListener('click', ()=>{
+    if(!state.resultBuffer) return;
+    const blob = bufferToWav(state.resultBuffer);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'mixdeck-mashup.wav';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  window.addEventListener('resize', ()=>{
+    if(state.A.buffer) drawWave(document.getElementById('waveA'), state.A.buffer, '#e8a33d');
+    if(state.B.buffer) drawWave(document.getElementById('waveB'), state.B.buffer, '#3fd0c9');
+    if(state.resultBuffer) drawWave(document.getElementById('waveResult'), state.resultBuffer, '#e8a33d');
+  });
+})();
+</script>
+</body>
+</html>
